@@ -184,7 +184,197 @@ In the same period, Martínez and Roura proposed an alternative to the prioritie
 The original work, however, lacked an experimental evaluation. In 1989, Aragon and Seidel had stated that their algorithms "should be fast in practice", but also that they had not yet been able to compare them with other search trees [1, Abstract and Sec. 5]. Blelloch and Reid-Miller carried out such a comparison in 1998, and found that treaps perform about as well as splay trees, red-black trees and skip list [15].
  
 More recently, Tarjan, Levy and Timmel reconsidered both the priorities and the rotations. Their *zip trees*, described in 2019, are defined by the authors as essentially treaps with two changes. The priorities are drawn from a geometric distribution, so that they require fewer bits, and the rotations are replaced by operations that separate or merge entire paths of the tree [16].
+
+## 2. Reconstruction
  
+### 2.1 Approach
+ 
+The 1989 paper contains no pseudocode. It defines the treap precisely, but describes the operations on it only in words [1, Sec. 2]. The reconstruction therefore consists in translating this description into explicit procedures. Such a translation requires some details that the description leaves open. When this occurs, we refer to the 1996 version, in which the same authors provide recursive pseudocode for the elementary operations [2, Fig. 3]. When neither paper provides an answer, the choice is ours. To keep these cases distinct, each procedure below is followed by a note on its origin, the ambiguities are collected in Section 2.5, and the decisions that belong to our implementation are listed in Section 2.6.
+ 
+### 2.2 Representation
+ 
+A treap $T$ is represented by a pointer to its root, `T.root`, which is `NIL` if the treap is empty. Each node has the following fields:
+ 
+| Field | Content | Origin |
+|---|---|---|
+| `key` | The value that identifies the item | [1, Sec. 2] |
+| `priority` | The random value that determines the shape of the tree | [1, Sec. 2] |
+| `left`, `right` | Pointers to the two children, or `NIL` | Binary tree structure in [1, Sec. 2] |
+| `parent` | Pointer to the parent, or `NIL` for the root | Required by the project interface |
+| `value` | The data associated with the key | Required by the project interface |
+ 
+The `parent` field deserves a comment. The 1996 pseudocode does not use it, because its procedures are recursive and return to the parent when each call ends [2, Fig. 3]. The 1989 text, instead, describes insertion as a movement from a leaf towards the root, in which each node is compared with its parent. With a `parent` field, this description can be translated directly into a loop. We therefore adopt the iterative form, which is closer to the wording of the primary source.
+ 
+At the end of every operation, two conditions must hold for each node $x$ [1, Sec. 2]:
+ 
+- **in-order:** the keys in the left subtree of $x$ are smaller than `x.key`, and those in the right subtree are larger;
+- **heap-order:** if $x$ is not the root, `x.priority` is not greater than `x.parent.priority`.
+ 
+### 2.3 Pseudocode
+ 
+#### Rotations
+ 
+Insertion and deletion both rely on rotations, which are therefore presented first. The 1989 paper defines them by means of a figure, reproduced in Section 1.4 [1, Fig. 1]. A right rotation at a node moves its left child above it, and a left rotation moves its right child above it.
+ 
+```text
+ROTATE-RIGHT(T, y)                      // y.left must not be NIL
+    x ← y.left
+    y.left ← x.right                    // subtree B passes from x to y
+    if x.right ≠ NIL
+        x.right.parent ← y
+    REPLACE-CHILD(T, y, x)              // x takes the place of y
+    x.right ← y
+    y.parent ← x
+ 
+ROTATE-LEFT(T, x)                       // x.right must not be NIL
+    y ← x.right
+    x.right ← y.left                    // subtree B passes from y to x
+    if y.left ≠ NIL
+        y.left.parent ← x
+    REPLACE-CHILD(T, x, y)              // y takes the place of x
+    y.left ← x
+    x.parent ← y
+ 
+REPLACE-CHILD(T, u, v)                  // links v to the parent of u
+    v.parent ← u.parent
+    if u.parent = NIL
+        T.root ← v
+    else if u = u.parent.left
+        u.parent.left ← v
+    else
+        u.parent.right ← v
+```
+ 
+*Origin:* the effect of the rotations is that of Figure 1 in [1]. The update of the parent pointers follows the standard procedure described in [4, Sec. 13.2]. `REPLACE-CHILD` is an auxiliary procedure that we introduced to avoid repeating the same instructions.
+ 
+#### Search
+ 
+The paper states that an item is accessed "via the usual search tree algorithm" [1, Sec. 2]. The priorities are not used.
+ 
+```text
+SEARCH(T, k)
+    x ← T.root
+    while x ≠ NIL and x.key ≠ k
+        if k < x.key
+            x ← x.left
+        else
+            x ← x.right
+    return x                            // NIL if k is not in T
+```
+ 
+*Origin:* [1, Sec. 2]; the algorithm is the standard one for binary search trees [4, Sec. 12.2].
+ 
+#### Insertion
+ 
+The paper divides insertion into two phases. In the first, the new item is attached as a leaf according to its key. In the second, heap order is restored by rotating the item upwards "as long as it has a parent with smaller priority", or until it becomes the root [1, Sec. 2]. The two phases correspond to the two loops of the following procedure.
+ 
+```text
+INSERT(T, k, v)
+    // Phase 1: find the leaf position determined by the key
+    p ← NIL
+    x ← T.root
+    while x ≠ NIL
+        p ← x
+        if k < x.key
+            x ← x.left
+        else if k > x.key
+            x ← x.right
+        else
+            return                      // k is already in T 
+ 
+    z ← NEW-NODE(k, v)
+    z.priority ← RANDOM()
+    z.parent ← p
+    if p = NIL
+        T.root ← z
+    else if k < p.key
+        p.left ← z
+    else
+        p.right ← z
+ 
+    // Phase 2: restore heap order
+    while z.parent ≠ NIL and z.parent.priority < z.priority
+        if z = z.parent.left
+            ROTATE-RIGHT(T, z.parent)
+        else
+            ROTATE-LEFT(T, z.parent)
+```
+ 
+*Origin:* both phases and the condition of the second loop come from [1, Sec. 2]. The behaviour when the key is already present comes from [2, Fig. 3].
+ 
+#### Deletion
+ 
+The paper obtains deletion by "inverting" insertion. The item is first located, then rotated downwards until it becomes a leaf, and finally removed. The direction of each rotation depends on the priorities of the two children [1, Sec. 2]: the child with the higher priority must move up, since it will become the parent of the other.
+ 
+```text
+DELETE(T, k)
+    x ← SEARCH(T, k)
+    if x ≠ NIL
+        ROTATE-DOWN-AND-REMOVE(T, x)
+ 
+ROTATE-DOWN-AND-REMOVE(T, x)
+    while x.left ≠ NIL or x.right ≠ NIL
+        if x.right = NIL or (x.left ≠ NIL and x.left.priority > x.right.priority)
+            ROTATE-RIGHT(T, x)          // the left child moves up
+        else
+            ROTATE-LEFT(T, x)           // the right child moves up
+ 
+    // x is now a leaf
+    if x.parent = NIL
+        T.root ← NIL
+    else if x = x.parent.left
+        x.parent.left ← NIL
+    else
+        x.parent.right ← NIL
+    free x
+```
+ 
+*Origin:* [1, Sec. 2]. The explicit tests for a missing child are ours. The 1996 version avoids them by means of a special node with priority $-\infty$, which takes the place of every missing child [2, Fig. 3].
+ 
+#### Split and join
+ 
+The paper also shows that insertion and deletion are sufficient to obtain two further operations [1, Sec. 2]. *Split* divides a treap into two treaps, which contain the keys smaller and larger than a given value $a$. *Join* performs the opposite operation on two treaps, provided that all the keys of the first are smaller than those of the second.
+ 
+To split a treap, an item with key $a$ and infinite priority is inserted. Because of heap order, this item reaches the root. Because of in-order, its left subtree then contains exactly the keys smaller than $a$, and its right subtree those larger than $a$. To join two treaps, they are attached as the subtrees of a temporary root, which is then deleted.
+ 
+```text
+SPLIT(T, a)                             // a must not be a key of T (Section 2.5)
+    INSERT(T, a) with priority +∞ instead of RANDOM()
+    r ← T.root
+    T1.root ← r.left
+    T2.root ← r.right
+    set the parent of T1.root and T2.root, if not NIL, to NIL
+    free r
+    return T1, T2
+ 
+JOIN(T1, T2)                            // every key of T1 < every key of T2
+    r ← temporary node
+    r.left ← T1.root
+    r.right ← T2.root
+    set the parent of T1.root and T2.root, if not NIL, to r
+    T.root ← r
+    ROTATE-DOWN-AND-REMOVE(T, r)
+    return T
+```
+ 
+*Origin:* [1, Sec. 2]. The management of the parent pointers and the release of the temporary nodes are ours. These operations are included to complete the reconstruction, although the project interface does not require them.
+ 
+### 2.4 Ambiguities in the source
+ 
+The translation revealed some points on which the 1989 text is not explicit or can be interpreted in more than one way. They are listed here with the interpretation adopted.
+ 
+1. **Equal keys.** The definition of in-order admits keys equal to that of a node in its left subtree, but immediately afterwards the paper assumes that all keys are distinct [1, Sec. 2]. It does not specify what happens if a key that is already present is inserted again. The 1996 version uses strict inequalities in the definition, and its insertion procedure leaves the treap unchanged in this case [2, Sec. 2 and Fig. 3]. We adopt this interpretation in the pseudocode.
+ 
+2. **Equal priorities.** The theory assumes continuous random variables, for which equal priorities have probability zero. The paper adds that, in practice, random integers from a sufficiently large range, such as 0 to $2^{31}$, are adequate [1, Sec. 3]. With integers, however, equal values are possible, and the paper does not specify how to treat them. We apply its wording literally: an item is rotated upwards only if its parent has a *smaller* priority, so that no rotation takes place when the two are equal. For deletion, when the two children have the same priority, we follow the 1996 pseudocode and move up the right child [2, Fig. 3]. Heap order is preserved in both cases, but the treap is no longer uniquely determined.
+ 
+3. **Splitting at an existing key.** The paper does not specify the result of a split when $a$ is already a key of the treap. The combination of the procedures in the 1996 version does not resolve the question, because insertion leaves the treap unchanged if the key is present, so that no node with infinite priority reaches the root [2, Fig. 3]. We therefore require that $a$ is not a key of the treap.
+ 
+4. **Two possible implementations.** The main text of the paper describes insertion and deletion by means of rotations, and obtains split and join from them. A footnote adds that, in practice, it is preferable to proceed in the opposite direction, by implementing split and join as iterative procedures and by deriving insertion and deletion from them. It also states that the two forms are operationally equivalent [1, footnote 2]. Since the footnote gives no further details, we reconstruct the version described in the main text.
+
+## 3. Legacy
+
+## 4. Experimental evaluation
+
 ## References
  
 1. C. R. Aragon and R. G. Seidel, "Randomized Search Trees", *Proc. 30th Annual Symposium on Foundations of Computer Science (FOCS)*, IEEE, 1989, pp. 540–545. [doi:10.1109/SFCS.1989.63531](https://doi.org/10.1109/SFCS.1989.63531)
