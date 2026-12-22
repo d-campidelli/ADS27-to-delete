@@ -1,5 +1,3 @@
-# md
-
 # Treaps
 
 **Group 18**: *Dante Campidelli, Silvia Ianni, Filippo Nassini*
