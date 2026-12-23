@@ -17,7 +17,7 @@ struct Node {
 class SearchTree {
 public:
     // [OURS] a fixed seed gives the same priorities on every run
-    explicit SearchTree(std::uint32_t seed);
+    explicit SearchTree(std::uint32_t seed = 42);
     ~SearchTree();
 
     // [OURS] no copies: two trees must never delete the same nodes
