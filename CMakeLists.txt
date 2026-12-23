@@ -9,8 +9,13 @@ add_compile_options(-O2 -Wall -Wextra -Werror)
 # Tests: with AddressSanitizer
 add_executable(treap_test tests/test.cpp src/treap.cpp)
 target_include_directories(treap_test PRIVATE src)
-target_compile_options(treap_test PRIVATE -fsanitize=address)
-target_link_options(treap_test PRIVATE -fsanitize=address)
+if(MINGW)
+    # g++ on Windows (MinGW) comes without the AddressSanitizer library
+    message(WARNING "MinGW: tests are built WITHOUT AddressSanitizer. Use Linux or WSL to check for leaks.")
+else()
+    target_compile_options(treap_test PRIVATE -fsanitize=address)
+    target_link_options(treap_test PRIVATE -fsanitize=address)
+endif()
 
 # Benchmark: without it, because it would distort the timings
 add_executable(treap_bench bench/bench.cpp src/treap.cpp)

@@ -2,3 +2,6 @@ build/
 cmake-build-*/
 .idea/
 .vscode/
+treap_test
+treap_bench
+*.exe
