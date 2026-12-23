@@ -42,6 +42,6 @@ private:
     Node* root {nullptr};
     std::mt19937 gen;
 
-    // Rotates x one level up, above its parent. x must have a parent.
-    void rotate_up(Node* x, heritage::TreeMetrics& m);
+    // Rotates child one level up, above its parent. child must have a parent.
+    void rotate_up(Node* child, heritage::TreeMetrics& m);
 };
