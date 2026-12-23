@@ -5,3 +5,6 @@ cmake-build-*/
 treap_test
 treap_bench
 *.exe
+*.pdb
+*.obj
+*.ilk

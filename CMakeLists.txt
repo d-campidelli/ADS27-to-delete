@@ -17,6 +17,9 @@ else()
     target_link_options(treap_test PRIVATE -fsanitize=address)
 endif()
 
+enable_testing()
+add_test(NAME treap_test COMMAND treap_test)
+
 # Benchmark: without it, because it would distort the timings
 add_executable(treap_bench bench/bench.cpp src/treap.cpp)
 target_include_directories(treap_bench PRIVATE src)
