@@ -10,9 +10,9 @@ The primary source of this report is the paper in which the treap was proposed a
 
 It is an extended abstract. It defines the treap, describes its operations in words, states the bounds on their expected cost, and sketches the proofs. In 1996, the same authors published a longer version in *Algorithmica*, with complete proofs and recursive pseudocode [2]. We use it to clarify the points on which the original paper is silent, and we always indicate when this occurs.
 
-The remaining sources have a supporting role. The works on the precursors of the treap [4, 5] and on its descendants [6–8] are used to reconstruct its history, while its current uses are documented by source code and official documentation [9–12]. CLRS [3] is used only for standard terminology.
+The remaining sources have a supporting role. The works on the precursors of the treap [4, 5, 13] and on its descendants [6–8] are used to reconstruct its history, while its current uses are documented by source code and official documentation [9–12]. CLRS [3] is used only for standard terminology.
 
-## 2. Historical Context, Notes, and Curiosities
+## 2. Historical context 
 
 ### 2.1 The problem: keeping a search tree balanced
 
@@ -26,16 +26,11 @@ If all the keys are known in advance, it is easy to build a tree in which no nod
 
 The solutions available in 1989 restructured the tree by means of *rotations*. A rotation moves a child above its parent by changing a constant number of pointers, and preserves the left-to-right order of the keys [3, Sec. 13.2]. In the following figure, $x$ and $y$ are nodes, while $A$, $B$ and $C$ are subtrees:
 
-```text
-        y                             x
-       / \      right rotation       / \
-      x   C    --------------->     A   y
-     / \       <---------------        / \
-    A   B       left rotation         B   C
-```
+![Right and left rotation](images/tree_rotation.png)
+
 In both configurations the keys appear in the same left-to-right order: $A$, $x$, $B$, $y$, $C$. A rotation therefore changes the depth of the nodes without violating the search rule, and a suitable sequence of rotations can shorten a branch that has become too long.
 
-The remaining question is when to rotate, and in which direction. The earliest answer was given by Adel'son-Vel'skii and Landis in 1962, with the structure now known as the AVL tree [6]. It requires that, at every node, the heights of the two subtrees differ by at most one. Each node stores information about this difference, and whenever an update violates the condition, rotations are applied to restore it. Several later structures follow the same scheme with a different balance condition:
+The remaining question is when to rotate, and in which direction. The earliest answer was given by Adel'son-Vel'skii and Landis in 1962, with the structure now known as the AVL tree [1, Sec. 1]. It requires that, at every node, the heights of the two subtrees differ by at most one. Each node stores information about this difference, and whenever an update violates the condition, rotations are applied to restore it. Several later structures follow the same scheme with a different balance condition:
  
 | Structure | Authors and year | Balance condition |
 |---|---|---|
@@ -70,7 +65,7 @@ A Cartesian tree stores items that have two values. It is a binary search tree w
 
 The word "treap" also has an earlier history. According to the same footnote, it was first used by Edward McCreight for a different structure, which he later renamed *priority search tree*. That structure also combines search order and heap order, but both values belong to the data and are used to answer geometric queries [5]. In the treap of Aragon and Seidel, instead, the priority has no meaning for the user and serves only to balance the tree.
 
-### 2.5 Unusual choices and curiosities
+### 2.5 Unusual design choices
 
 - **The priorities must remain hidden.** A user who knew them could construct a highly unbalanced tree with a polynomial number of updates. The bounds therefore assume that they are concealed [1, Sec. 3].
 - **Very few random bits are needed.** The bits of a priority can be generated one at a time, only when a comparison requires them. An insertion then needs fewer than 12 random bits on average, and a deletion fewer than 8 [1, Sec. 3].
@@ -79,7 +74,7 @@ The word "treap" also has an earlier history. According to the same footnote, it
 
 ## 3. Algorithm Reconstruction and Pseudocode
 
-The 1989 paper contains no pseudocode. It defines the treap precisely, but describes the operations on it only in words [1, Sec. 2]. The reconstruction therefore consists in translating this description into explicit procedures. Such a translation requires some details that the description leaves open. When this occurs, we refer to the 1996 version, in which the same authors provide recursive pseudocode for the elementary operations [2, Fig. 3]. When neither paper provides an answer, the choice is ours. To keep these cases distinct, each procedure below is followed by a note on its origin. 
+The 1989 paper contains no pseudocode. It defines the treap precisely, but describes the operations on it only in words [1, Sec. 2]. The reconstruction therefore consists in translating this description into explicit procedures. Such a translation requires some details that the description leaves open. When this occurs, we refer to the 1996 version, in which the same authors provide recursive pseudocode for the elementary operations [2, Fig. 3]. When neither paper provides an answer, the choice is ours.
 
 Section 3.4 summarises the origin of each element.
 
@@ -154,19 +149,9 @@ INSERT(T, k, v, pr = RANDOM())
         else:                  ROTATE-LEFT(T, z.parent)
 ```
 
-The following example inserts key 40 with priority 85. Nodes are written as `key:priority`.
+The following example inserts key 40 with priority 85. Each node shows its key and its priority p; the new node is highlighted.
 
-```text
- (a) attached as a leaf      (b) left rotation at 30     (c) left rotation at 20
-
-        50:90                       50:90                       50:90
-       /     \                     /     \                     /     \
-   20:70     70:80             20:70     70:80             40:85     70:80
-       \                           \                       /
-       30:60                       40:85               20:70
-           \                       /                       \
-           40:85               30:60                       30:60
-```
+![Insertion of key 40 with priority 85](images/insertion_example.png)
 
 The new item is rotated above 30 and 20, whose priorities are lower, and stops below 50, whose priority is higher.
 
@@ -225,8 +210,11 @@ By the uniqueness property of Section 3.1, the final tree depends only on the it
 | Behaviour when an existing key is inserted; choice of the right child when priorities are equal in a deletion | [2, Fig. 3] |
 | Update of the parent pointers in a rotation | Standard procedure [3, Sec. 13.2] |
 | Iterative form, tests for a missing child, detachment and release of the removed node | Ours |
+| Type and generator of the priorities, fixed seed, `erase` as an additional function | Ours |
 
 The tests for a missing child are necessary because a node may have only one child, a case that the 1989 text does not discuss. The 1996 version avoids them by representing every missing child with a special node of priority $-\infty$.
+
+**Implementation choices.** Some decisions concern the C++ program and do not derive from the paper. The required `Node` has no priority, so we added a 32-bit unsigned field. Priorities are generated by `std::mt19937`, with a seed passed to the constructor so that every run can be reproduced. We also added `erase`, which implements the deletion described in the paper but is not required by the interface. `inorder` and `clear` are recursive, so their stack depth equals the height of the tree, which is logarithmic in expectation.
 
 ### 3.5 Ambiguities in the source
 
@@ -243,7 +231,7 @@ implementation, small cases checked by hand, and `check_invariants()` (key order
 order, parent pointers) after the operations.
 
 Covered cases: empty tree, single node, duplicate keys (the treap is left unchanged,
-Sec. 2.4), `INT_MIN`/`INT_MAX`, 20 000 sorted keys (height must stay ≤ 4 log₂ n),
+Sec. 3.5), `INT_MIN`/`INT_MAX`, 20 000 sorted keys (height must stay ≤ 4 log₂ n),
 `inorder` with a small `cap`, erase of leaves, internal nodes and the root, clear and
 reuse, 20 000 random operations compared with `std::map` (5 seeds), same seed giving the
 same tree, and plausible metrics.
@@ -252,7 +240,7 @@ To check the tests themselves, we ran them on three broken treaps (no rotations,
 `delete` in `clear`, a wrong `parent` pointer): all three were caught.
 
 
-## 5. Complexity and Performance Analysis
+## 5. Complexity and performance analysis
 
 ### 5.1 Why a treap behaves like a random BST
 
@@ -346,7 +334,7 @@ Theory at n = 2²⁰: 25.88 comparisons per search.
 **Limitations.** One shared virtual machine, so times are noisy; heights, comparisons and
 rotations do not depend on the machine.
 
-## 7. Reality Check, Evolution, and Legacy
+## 7. Evolution and legacy
 
 ### 7.1 Evolution
 
@@ -372,8 +360,9 @@ Finally, treaps are available as generic containers in the C++ library Boost.Int
 ### 7.3 Limitations
 
 #### Linux kernel
-Despite these examples, treaps have not replaced deterministic balancing. The Linux kernel, for example, uses red-black trees, and its documentation stresses their bounded worst case, with at most two rotations per insertion and three per deletion [12]. A treap cannot offer such a bound for a single operation, which is a disadvantage when response times must be predictable.
+Despite the previous examples, treaps have not replaced deterministic balancing. The Linux kernel, for example, uses red-black trees, and its documentation stresses their bounded worst case, with at most two rotations per insertion and three per deletion [12]. A treap cannot offer such a bound for a single operation, which is a disadvantage when response times must be predictable.
 
+### 7.4 What remains relevant today
 Two ideas of the original paper nevertheless remain relevant. The first is that random choices made by the algorithm can replace complex balancing rules, without any assumption about the input. The second is that the shape of a structure can be independent of the history of its updates, which simplifies both its analysis and its testing.
 
 ## References
@@ -386,8 +375,8 @@ Two ideas of the original paper nevertheless remain relevant. The first is that 
 6. C. Martínez and S. Roura, "Randomized Binary Search Trees", *Journal of the ACM*, vol. 45, no. 2, 1998, pp. 288–323. [doi:10.1145/274787.274812](https://doi.org/10.1145/274787.274812)
 7. G. E. Blelloch and M. Reid-Miller, "Fast Set Operations Using Treaps", *Proc. 10th ACM SPAA*, 1998, pp. 16–26. [doi:10.1145/277651.277660](https://doi.org/10.1145/277651.277660)
 8. R. E. Tarjan, C. C. Levy and S. Timmel, "Zip Trees", 2019. [arXiv:1806.06726](https://arxiv.org/abs/1806.06726)
-9. The Go Authors, [`runtime/sema.go`](https://go.dev/src/runtime/sema.go) and [issue 35112](https://go.dev/issue/35112), "Scaling the Go page allocator", 2019. Accessed 22 December 2026.
+9. The Go Authors, [`runtime/sema.go`](https://go.dev/src/runtime/sema.go) and [issue 35112](https://go.dev/issue/35112), "Scaling the Go page allocator", 2019. 
 10. The btcsuite developers, btcd, [`dbcache.go`](https://github.com/btcsuite/btcd/blob/master/database/ffldb/dbcache.go) and [`immutable.go`](https://github.com/btcsuite/btcd/blob/master/database/internal/treap/immutable.go). Accessed 22 December 2026.
-11. [Boost.Intrusive documentation](https://www.boost.org/doc/libs/1_85_0/doc/html/intrusive/treap_set_multiset.html), version 1.85, "Intrusive treap based associative containers". Accessed 22 December 2026.
-12. [The Linux Kernel documentation](https://docs.kernel.org/core-api/rbtree.html), "Red-black Trees (rbtree) in Linux". Accessed 22 December 2026.
+11. [Boost.Intrusive documentation](https://www.boost.org/doc/libs/1_85_0/doc/html/intrusive/treap_set_multiset.html), version 1.85, "Intrusive treap based associative containers".
+12. [The Linux Kernel documentation](https://docs.kernel.org/core-api/rbtree.html), "Red-black Trees (rbtree) in Linux".
 13.  L. Devroye, "On Random Cartesian Trees", *Random Structures and Algorithms*, vol. 5, no. 2, 1994, pp. 305–327. [Author's copy](https://luc.devroye.org/Devroye-RandomCartesianTrees-1994.pdf)

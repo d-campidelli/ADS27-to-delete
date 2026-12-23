@@ -70,6 +70,7 @@ It builds the project, runs the benchmark and redraws the plots, overwriting `re
 | `bench/run_bench.sh` | builds, runs the benchmark and draws the plots |
 | `results/` | benchmark data (`results.csv`), machine description (`environment.txt`) and plots (`*.png`) |
 | `CMakeLists.txt` | build configuration |
+| `images/` | contains the images for the report |
 | `REPORT.md` | the report |
 
 
@@ -107,6 +108,6 @@ and rotations are the same on every machine, because the seeds are fixed.
 
 | Part | Who |
 |---|---|
-| History, reconstruction, pseudocode and legacy, final report | Dante Campidelli |
-| Implementation, metrics, build and README | Filippo Nassini |
-| Tests, benchmark, plots, complexity analysis and experiments | Silvia Ianni |
+| Historical paper and sources context, reconstruction and pseudocode, REPORT (1, 2, 3, 5, 7) | Dante Campidelli |
+| Implementation, metrics, documentation, build and README | Filippo Nassini |
+| Tests, benchmark, plots, complexity analysis and experiments, REPORT (4, 5, 6), | Silvia Ianni |
